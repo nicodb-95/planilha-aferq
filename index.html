@@ -420,7 +420,7 @@ table.t .muted{color:var(--muted);font-size:13px}
 
       <!-- PASSO 4 -->
       <section class="step" id="passo4">
-        <div class="step-h"><div class="badge">4</div><div><h2>Dados do orçamento</h2><p>Esses dados aparecem no relatório. Os seus ficam salvos neste navegador para a próxima vez.</p></div></div>
+        <div class="step-h"><div class="badge">4</div><div><h2>Dados do orçamento</h2><p>Esses dados aparecem no relatório.</p></div></div>
         <div class="grid">
           <div class="field"><label for="profNome">Profissional responsável</label><div class="inp"><input id="profNome" placeholder="Seu nome"></div></div>
           <div class="field"><label for="profReg">Registro profissional</label><div class="inp"><input id="profReg" placeholder="CREA-RS ou CAU nº"></div></div>
@@ -433,7 +433,7 @@ table.t .muted{color:var(--muted);font-size:13px}
         <div class="grid g3" style="margin-top:14px">
           <div class="field"><label for="data">Data</label><div class="inp"><input id="data" type="date"></div></div>
           <div class="field"><label for="validade">Validade da proposta</label><div class="inp"><input id="validade" inputmode="numeric"><span>dias</span></div></div>
-          <div class="field"><label for="ajuste">Desconto ou acréscimo</label><div class="inp"><input id="ajuste" inputmode="decimal"><span>%</span></div><div class="help">Use número negativo para desconto (ex.: −5).</div></div>
+          <div class="field"><label for="ajuste">Desconto ou acréscimo</label><div class="inp"><input id="ajuste" inputmode="decimal" placeholder="0"><span>%</span></div><div class="help">Use número negativo para desconto (ex.: −5).</div></div>
           <div class="field span2"><label for="pagto">Forma de pagamento</label>
             <div class="paybtns" role="group" aria-label="Preencher forma de pagamento">
               <button type="button" class="paybtn" data-pay="À vista, na assinatura do contrato.">À vista</button>
@@ -554,7 +554,7 @@ function defaults(){
       {id:nid(), nome:'Banheiro social', cat:'banho', area:'4,5', subs:{}}
     ],
     profNome:'', profReg:'', profCont:'', cliNome:'', cliCont:'', obraDesc:'', obraEnd:'',
-    data:hoje(), validade:'10', ajuste:'0', pagto:'', obs:'', extras:[], escopo:{}
+    data:hoje(), validade:'10', ajuste:'', pagto:'', obs:'', extras:[], escopo:{}
   };
 }
 /* escopo padrão de cada serviço (editável) */
@@ -591,6 +591,8 @@ function bindScopes(root){
 let S = defaults();
 try{const raw=localStorage.getItem(KEY); if(raw){S=Object.assign(defaults(),JSON.parse(raw));}}catch(e){}
 S.data=hoje(); S.validade='10'; // sempre a data de hoje e validade padrão de 10 dias
+// dados do orçamento sempre começam vazios
+['profNome','profReg','profCont','cliNome','cliCont','obraDesc','obraEnd','ajuste','pagto','obs'].forEach(k=>S[k]='');
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 
 /* ================= NÚMEROS ================= */
@@ -963,7 +965,7 @@ function pedirNovo(){
   $('nNao').addEventListener('click',back);
   $('nSim').addEventListener('click',()=>{
     const keep={profNome:S.profNome,profReg:S.profReg,profCont:S.profCont,cub:S.cub,cubRef:S.cubRef,cubCat:S.cubCat,modo:S.modo,escopo:S.escopo};
-    S=Object.assign(defaults(),keep,{ap:'',areaInt:'',ambs:[],extras:[],cliNome:'',cliCont:'',obraDesc:'',obraEnd:'',obs:'',ajuste:'0'});
+    S=Object.assign(defaults(),keep,{ap:'',areaInt:'',ambs:[],extras:[],cliNome:'',cliCont:'',obraDesc:'',obraEnd:'',obs:'',ajuste:'',pagto:''});
     FIELDS.forEach(k=>$(k).value=S[k]??''); $('tipo').value=S.tipo;
     renderMode(); update(); back(); window.scrollTo({top:0,behavior:'smooth'}); toast('Pronto para um novo orçamento.');
   });
