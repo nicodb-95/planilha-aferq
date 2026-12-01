@@ -255,6 +255,10 @@ figure.fig figcaption small{display:block;font-family:var(--f-body);font-weight:
 @media (max-width:560px){.clegend{grid-template-columns:minmax(0,1fr)}}
 .clegend li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;align-items:center}
 .clegend b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.obra-box{display:flex;flex-direction:column;gap:1px;padding:12px 14px;border:1.5px solid var(--line);border-radius:10px;background:var(--surface-2)}
+.obra-box small{font-weight:800;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--primary-text)}
+.obra-box b{font-family:var(--f-display);font-weight:600;font-size:22px;font-variant-numeric:tabular-nums}
+.obra-box span{font-size:13px;color:var(--muted);line-height:1.4}
 .totalbox{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:12px;background:var(--sun-soft);color:var(--sun-ink);border-radius:10px;padding:16px 18px}
 .totalbox small{font-weight:800;font-size:12px;letter-spacing:.08em;text-transform:uppercase}
 .totalbox .big{font-family:var(--f-display);font-weight:600;font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}
@@ -438,6 +442,7 @@ table.t .muted{color:var(--muted);font-size:13px}
     <aside class="sum" id="resumo" aria-live="polite">
       <div class="sum-top"><small>Honorários estimados</small><div class="big" id="sumTotal">R$ 0,00</div><div class="sub" id="sumSub"></div></div>
       <div class="sum-body">
+        <div class="obra-box"><small>Custo geral da obra</small><b id="obraCusto">R$ 0,00</b><span id="obraTxt"></span></div>
         <div class="sum-list" id="sumList"></div>
         <div class="warns" id="sumWarns"></div>
         <a class="btn primary" href="#relatorio" style="text-decoration:none">Ver relatório</a>
@@ -638,6 +643,10 @@ function compute(){
   R.ajV=R.subtotal*R.ajP;
   R.total=R.subtotal+R.ajV;
   R.cub=cub;
+  // custo geral da obra = área × CUB (obra civil usa Ap, como na planilha)
+  R.areaObra = S.modo==='civil' ? num(S.ap) : R.areaRef;
+  R.custoObra = cub*R.areaObra;
+  R.custoTxt = `${S.modo==='civil'?'Ap ':''}${m2(R.areaObra)} × CUB ${brl(cub)}`;
   return R;
 }
 
@@ -781,6 +790,8 @@ function update(){
   }
   // resumo lateral
   $('sumTotal').textContent=brl(R.total); $('mTotal').textContent=brl(R.total);
+  $('obraCusto').textContent=brl(R.custoObra);
+  $('obraTxt').textContent=R.custoObra>0?`${R.custoTxt} · os honorários equivalem a ${N2.format(R.total/R.custoObra*100)}% da obra`:'Aparece quando a área e o CUB estiverem preenchidos.';
   $('sumSub').textContent=R.areaRef>0?`${brl(R.total/R.areaRef)}/m² · ${MODOS[S.modo]}`:MODOS[S.modo];
   const segs=compSegs(R);
   let rows=segs.map((x,i)=>`<div><span>${esc(x.nome)}</span><span>${brl(x.v)}</span></div>`).join('');
@@ -835,7 +846,7 @@ function renderPaper(R){
       <div class="parties">
         <div class="party"><h4>Profissional</h4><p><b>${esc(dash(S.profNome))}</b><br>${esc(dash(S.profReg))}<br>${esc(dash(S.profCont))}</p></div>
         <div class="party"><h4>Cliente</h4><p><b>${esc(dash(S.cliNome))}</b><br>${esc(dash(S.cliCont))}</p></div>
-        <div class="party" style="grid-column:1/-1"><h4>Obra</h4><p><b>${esc(dash(S.obraDesc))}</b> · ${esc(dash(S.obraEnd))}<br><span style="color:var(--muted)">${params}</span></p></div>
+        <div class="party" style="grid-column:1/-1"><h4>Obra</h4><p><b>${esc(dash(S.obraDesc))}</b> · ${esc(dash(S.obraEnd))}<br><span style="color:var(--muted)">${params}</span><br><b>Custo geral da obra:</b> ${brl(R.custoObra)} <span style="color:var(--muted)">(${esc(R.custoTxt)})</span></p></div>
       </div>
       <div class="totalbox"><div><small>Valor total dos honorários</small><div class="big">${brl(R.total)}</div></div>
         <div class="side">${R.areaRef>0?`${brl(R.total/R.areaRef)} por m²<br><span style="font-weight:600">sobre ${m2(R.areaRef)}${S.modo==='civil'?' de área equivalente':''}</span>`:''}</div></div>
@@ -872,6 +883,7 @@ function resumoTexto(){
   if(R.gm) L.push(`• Gerenciamento de obra (${pctTxt(R.gm.p)}): ${brl(R.gm.v)}`);
   if(R.ajP) L.push(`${R.ajP<0?'Desconto':'Acréscimo'} de ${pctTxt(Math.abs(R.ajP))}: ${R.ajV<0?'−':'+'} ${brl(Math.abs(R.ajV))}`);
   L.push(''); L.push(`TOTAL: ${brl(R.total)}`);
+  if(R.custoObra>0) L.push(`Custo geral da obra: ${brl(R.custoObra)} (${R.custoTxt})`);
   L.push(`Validade: até ${validoAte()}`);
   if(S.pagto.trim()) L.push(`Pagamento: ${S.pagto.trim()}`);
   if(S.profNome) L.push(''); if(S.profNome) L.push(`${S.profNome}${S.profReg?' · '+S.profReg:''}`);
@@ -927,7 +939,7 @@ async function gerarPDF(){
   const y2=block(M+CW/2+4,CW/2-4,'Cliente',[dash(S.cliNome),dash(S.cliCont)]);
   y=Math.max(y1,y2)+4;
   const params=(S.modo==='civil'?`Tipologia: ${R.tipoNome} · `:'')+`${cubDesc()}: ${brl(R.cub)}/m²${S.cubRef?' · '+S.cubRef:''}`;
-  y=block(M,CW,'Obra',[`${dash(S.obraDesc)} · ${dash(S.obraEnd)}`,params])+3;
+  y=block(M,CW,'Obra',[`${dash(S.obraDesc)} · ${dash(S.obraEnd)}`,params,`Custo geral da obra: ${brl(R.custoObra)} (${R.custoTxt})`])+3;
   // total
   doc.setFillColor(...SUN); doc.roundedRect(M,y,CW,20,2.5,2.5,'F');
   doc.setFillColor(...ORG); doc.rect(M,y,2.2,20,'F');
