@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light">
 <meta name="description" content="Calculadora de honorários de engenharia e arquitetura pela Tabela AFEARQ REV-2026, com relatório em PDF.">
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>Orçamento de Honorários AFEARQ</title>
@@ -82,7 +83,9 @@ button,input,select,textarea{font:inherit;color:inherit}
 .inp span+input{padding-left:0}
 .inp input+span{padding-left:0}
 textarea{resize:vertical;min-height:70px}
-select{cursor:pointer}
+select{cursor:pointer;color-scheme:light;background-color:#FFFFFF;color:#1C1C1C}
+select option,select optgroup{background-color:#FFFFFF;color:#1C1C1C}
+select option:checked{background-color:#FFF1E4;color:#1C1C1C}
 
 .note{display:flex;gap:10px;align-items:flex-start;background:var(--sun-soft);color:var(--sun-ink);border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.45}
 .note a{color:inherit;font-weight:800}
@@ -361,8 +364,7 @@ table.t .muted{color:var(--muted);font-size:13px}
               <div class="help">Quantas vezes a área acima se repete.</div>
             </div>
           </div>
-          <figure class="fig" id="figFlow" style="margin-top:18px"></figure>
-          <details class="how"><summary>Ver as fórmulas da tabela</summary><div class="calc" id="calcCivil"></div></details>
+          <details class="how"><summary>Ver como o valor é calculado</summary><div class="calc" id="calcCivil"></div></details>
         </div>
 
         <!-- interiores completo -->
@@ -392,7 +394,6 @@ table.t .muted{color:var(--muted);font-size:13px}
       <!-- PASSO 3 -->
       <section class="step" id="passo3">
         <div class="step-h"><div class="badge">3</div><div><h2>Serviços incluídos</h2><p id="p3sub">Marque o que entra neste orçamento. O valor de cada item é a sua parte do honorário total.</p></div></div>
-        <figure class="fig" id="figDist"></figure>
         <div class="svc" id="svcList"></div>
         <div id="gmBox"></div>
         <div class="extras">
@@ -815,42 +816,6 @@ function cbarHTML(segs){
 const ARW=`<svg width="14" height="16" viewBox="0 0 14 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 1v13M2 9l5 5 5-5"/></svg>`;
 
 function renderFigs(R){
-  // 1) civil: das áreas ao honorário
-  if(S.modo==='civil' && R.flow){
-    const f=R.flow, nn=Math.max(f.n,0);
-    const real=[{k:'Ap',v:f.ap,c:'s-ap'},{k:'Agc',v:f.agc,c:'s-agc'},{k:'At',v:f.at,c:'s-at'},{k:'Are×n',v:f.are*nn,c:'s-are'}];
-    const eqv=[{k:'Ap',v:f.ap,c:'s-ap'},{k:'Agc×0,625',v:f.agc*.625,c:'s-agc'},{k:'At×0,875',v:f.at*.875,c:'s-at'},{k:'Are×√n',v:f.are*Math.sqrt(nn),c:'s-are'}];
-    const realTot=real.reduce((a,x)=>a+x.v,0), sc=Math.max(realTot,f.aeb,f.aef,1);
-    const bar=ps=>`<div class="hbar">${ps.filter(p=>p.v>0).map(p=>`<span class="${p.c}" style="width:${p.v/sc*100}%" title="${p.k}: ${m2(p.v)}">${p.v/sc>.14?p.k:''}</span>`).join('')}</div>`;
-    const row=(l,s,b,v)=>`<div class="fr"><div class="lbl">${l}<small>${s}</small></div>${b}<div class="val">${v}</div></div>`;
-    const arrow=t=>`<div class="fa">${ARW}<span>${t}</span></div>`;
-    const usados=real.filter(p=>p.v>0);
-    $('figFlow').innerHTML = f.ap>0 ? `<figcaption>${m2(f.aef)} de área efetiva × ${pctTxt(R.i)} × CUB = ${brl(R.H)} de honorário total
-        <small>Como a tabela transforma as áreas do projeto no valor a cobrar.</small></figcaption>
-      <div class="flow">
-        ${row('Área construída','o que você informou',bar(real),m2(realTot))}
-        ${usados.length>1?`<div class="fkey">${usados.map(p=>`<span><i class="${p.c}"></i>${p.k}</span>`).join('')}</div>`:''}
-        ${arrow('pondera garagens (×0,625), terraços (×0,875) e pavimentos repetidos (×√n)')}
-        ${row('Área equivalente','Aeb',bar(eqv),m2(f.aeb))}
-        ${arrow(`aplica o fator de escala ×${N4.format(f.fat)}: quanto maior a obra, menor o fator`)}
-        ${row('Área efetiva','Aefet',bar([{k:'Aefet',v:f.aef,c:'s-ef'}]),m2(f.aef))}
-        ${arrow('multiplica pelo índice da tipologia e pelo CUB')}
-        <div class="eq"><span><small>Aefet</small>${m2(f.aef)}</span><b>×</b><span><small>índice</small>${pctTxt(R.i)}</span><b>×</b><span><small>${esc(S.cubCat||'CUB')}</small>${brl(R.cub)}</span><b>=</b><span class="res"><small>Honorário total H</small>${brl(R.H)}</span></div>
-      </div>` : '';
-  }
-  // 2) civil/interiores: quanto do H entra no orçamento
-  if(S.modo==='civil'||S.modo==='interiores'){
-    const list=S.modo==='civil'?DISC:SERV_INT, sel=S.modo==='civil'?S.disc:S.int;
-    const cov=list.reduce((a,d)=>a+(sel[d.id]?d.pct:0),0);
-    let k=0;
-    const segs=list.map((d,i)=>{const on=!!sel[d.id]; const cls=on?('on'+((k++)%2?' alt':'')):'off'; return `<span class="${cls}" style="width:${d.pct*100}%" title="${esc(d.nome)}">${i+1}</span>`;}).join('');
-    const leg=list.map((d,i)=>{const on=!!sel[d.id]; const it=R.itens.find(x=>x.nome===d.nome);
-      return `<li class="${on?'':'off'}"><i class="num-sw" style="background:${on?'var(--primary)':'#ECEAE6'};color:${on?'var(--ink)':'#9A9A9A'}">${i+1}</i><span>${esc(d.nome)}</span><b>${pctTxt(d.pct)} · ${on&&it?brl(it.v):'fora'}</b></li>`;}).join('');
-    const cap = R.H>0 ? (cov>=0.999?`Todos os serviços da tabela estão incluídos: 100% do honorário total de ${brl(R.H)}`
-      :`Este orçamento cobre ${pc0(cov)} do honorário total de ${brl(R.H)}`) : 'O honorário total aparece quando as áreas estiverem preenchidas';
-    $('figDist').innerHTML=`<figcaption>${cap}<small>A tabela divide o honorário total entre os serviços. Faixas listradas ficam de fora.</small></figcaption>
-      <div class="dist" role="img" aria-label="Divisão do honorário total">${segs}</div><ol class="dlegend">${leg}</ol>`;
-  } else $('figDist').innerHTML='';
   // 3) interiores: faixas de área
   if(S.modo==='interiores'){
     const a=R.areaRef, cur=faixa(FAIXAS_INT,a), xs=['0–6','7–15','16–30','31–60','61–100','101–200','>200'];
