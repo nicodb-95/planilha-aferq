@@ -241,16 +241,21 @@ table.t .muted{color:var(--muted);font-size:13px}
         <div class="step-h"><div class="badge">2</div><div><h2>CUB e áreas</h2><p id="p2sub">Informe o CUB do mês e as áreas do projeto.</p></div></div>
 
         <div class="grid" style="margin-bottom:14px">
+          <div class="field span2">
+            <label for="cubCat">Categoria do CUB</label>
+            <div class="inp"><select id="cubCat"></select></div>
+            <div class="help" id="cubHint"></div>
+          </div>
           <div class="field">
-            <label for="cub"><span class="code">CUB</span><span id="cubLabel">da categoria da obra</span></label>
+            <label for="cub"><span class="code">CUB</span><span id="cubLabel">da categoria escolhida</span></label>
             <div class="inp"><span>R$</span><input id="cub" inputmode="decimal" autocomplete="off"><span>/m²</span></div>
           </div>
           <div class="field">
-            <label for="cubRef">Referência do CUB</label>
-            <div class="inp"><input id="cubRef" placeholder="Ex.: R1-N · outubro/2026"></div>
+            <label for="cubRef">Mês de referência</label>
+            <div class="inp"><input id="cubRef" placeholder="Ex.: outubro/2026"></div>
           </div>
           <div class="note span2"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" style="flex:none;margin-top:2px"><circle cx="10" cy="10" r="8"/><path d="M10 9v5M10 6v.5"/></svg>
-            <span>O CUB-RS é publicado todo mês pelo SINDUSCON-RS em <a href="https://www.sinduscon-rs.com.br" target="_blank" rel="noopener">sinduscon-rs.com.br</a>. Use o valor da categoria da obra<span id="cubHint"></span>. O valor que aparece de início é só um exemplo.</span></div>
+            <span>O CUB-RS sai todo mês na <a href="https://www.sinduscon-rs.com.br/cub-rs/" target="_blank" rel="noopener">página do CUB-RS no site do SINDUSCON-RS</a>. Copie de lá o valor da categoria escolhida. O valor que aparece de início é só um exemplo.</span></div>
         </div>
 
         <!-- civil -->
@@ -422,6 +427,21 @@ const CATS = [
   {id:'estande', nome:'Estande', curto:'Estande', faixas:[
     {max:25,i:.08,label:'até 25 m²'},{max:100,i:.06,label:'26 a 100 m²'},{max:Infinity,i:.045,label:'acima de 100 m²'}]}
 ];
+const CUB_CATS = [
+  {g:'Residenciais', itens:[
+    ['R1-B','Residência unifamiliar — padrão baixo'],['R1-N','Residência unifamiliar — padrão normal'],['R1-A','Residência unifamiliar — padrão alto'],
+    ['PP4-B','Prédio popular — padrão baixo'],['PP4-N','Prédio popular — padrão normal'],
+    ['R8-B','Residência multifamiliar (8 pav.) — padrão baixo'],['R8-N','Residência multifamiliar (8 pav.) — padrão normal'],['R8-A','Residência multifamiliar (8 pav.) — padrão alto'],
+    ['R16-N','Residência multifamiliar (16 pav.) — padrão normal'],['R16-A','Residência multifamiliar (16 pav.) — padrão alto'],
+    ['PIS','Projeto de interesse social'],['RP1Q','Residência popular']]},
+  {g:'Comerciais', itens:[
+    ['CAL8-N','Comercial andares livres (8 pav.) — padrão normal'],['CAL8-A','Comercial andares livres (8 pav.) — padrão alto'],
+    ['CSL8-N','Comercial salas e lojas (8 pav.) — padrão normal'],['CSL8-A','Comercial salas e lojas (8 pav.) — padrão alto'],
+    ['CSL16-N','Comercial salas e lojas (16 pav.) — padrão normal'],['CSL16-A','Comercial salas e lojas (16 pav.) — padrão alto']]},
+  {g:'Industrial', itens:[['GI','Galpão industrial']]}
+];
+const CUB_NOME = Object.fromEntries(CUB_CATS.flatMap(g=>g.itens));
+const cubDesc = ()=> S.cubCat ? `CUB ${S.cubCat} (${CUB_NOME[S.cubCat]||''})` : 'CUB';
 const MODOS = {civil:'Projetos de obra civil', interiores:'Interiores — imóvel completo', ambientes:'Interiores — por ambiente'};
 
 /* ================= ESTADO ================= */
@@ -430,7 +450,7 @@ const hoje=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth(
 let uid=1; const nid=()=> 'a'+(Date.now().toString(36))+(uid++);
 function defaults(){
   return {
-    modo:'civil', cub:'4.500,00', cubRef:'', tipo:'res_alto', ap:'150', agc:'0', at:'0', are:'0', n:'0',
+    modo:'civil', cub:'4.500,00', cubRef:'', cubCat:'R1-N', tipo:'res_alto', ap:'150', agc:'0', at:'0', are:'0', n:'0',
     disc:{arq:true,est:true,acarq:true,hid:true,elt:true}, gmOn:false, gmPct:'10',
     areaInt:'150', int:{lay:true,det:true,rev:true,ges:true,ilu:true,cor:true},
     ambs:[
@@ -557,9 +577,14 @@ function bindStatic(){
   $('tipo').innerHTML=TIPOS.map(t=>`<option value="${t.id}">${esc(t.nome)}${t.i?' — '+pctTxt(t.i):''}</option>`).join('');
   FIELDS.forEach(k=>{const el=$(k); el.value=S[k]??''; el.addEventListener('input',()=>{S[k]=el.value; update();});});
   $('tipo').value=S.tipo; $('tipo').addEventListener('change',e=>{S.tipo=e.target.value; update();});
+  $('cubCat').innerHTML=CUB_CATS.map(g=>`<optgroup label="${g.g}">${g.itens.map(([c,n])=>`<option value="${c}">${c} — ${esc(n)}</option>`).join('')}</optgroup>`).join('');
+  $('cubCat').value=S.cubCat||'R1-N';
+  $('cubCat').addEventListener('change',e=>{S.cubCat=e.target.value; renderMode(); update();});
   document.querySelectorAll('input[name=modo]').forEach(r=>{
     r.checked=r.value===S.modo;
-    r.addEventListener('change',()=>{S.modo=r.value; renderMode(); update();});
+    r.addEventListener('change',()=>{S.modo=r.value;
+      if(S.modo!=='civil'){ S.cubCat='R1-A'; $('cubCat').value='R1-A'; }
+      renderMode(); update();});
   });
   $('addAmb').addEventListener('click',()=>{
     S.ambs.push({id:nid(),nome:'',cat:'social',area:'',subs:Object.fromEntries(SUB_RES.map(s=>[s.id,true]))});
@@ -579,8 +604,10 @@ function renderMode(){
   $('panel_civil').hidden=S.modo!=='civil';
   $('panel_int').hidden=S.modo!=='interiores';
   $('panel_amb').hidden=S.modo!=='ambientes';
-  $('cubLabel').textContent=S.modo==='civil'?'da categoria da obra':'R1-A (residencial padrão alto)';
-  $('cubHint').textContent=S.modo==='civil'?' (por exemplo R1-N, R8-N, CSL-8 ou GI)':' (a tabela de interiores usa o CUB R1-A)';
+  $('cubLabel').textContent=S.cubCat?`${S.cubCat} do mês`:'da categoria escolhida';
+  $('cubHint').textContent=S.modo==='civil'
+    ?'Escolha a categoria que mais se parece com a obra (NBR 12721). Ela aparece no relatório.'
+    :(S.cubCat==='R1-A'?'A tabela de interiores usa o CUB R1-A.':'Atenção: a tabela de interiores foi feita com base no CUB R1-A.');
   $('p2sub').textContent=S.modo==='ambientes'?'Informe o CUB e cadastre cada ambiente com sua área e os serviços.':'Informe o CUB do mês e as áreas do projeto.';
   $('svcList').hidden=S.modo==='ambientes';
   $('p3sub').textContent=S.modo==='ambientes'
@@ -713,8 +740,8 @@ function renderPaper(R){
   const gmRow=R.gm?`<tr><td>Gerenciamento de obra <span class="muted">· ${pctTxt(R.gm.p)} sobre custo estimado de ${brl(R.gm.custo)}</span></td><td class="r">${pctTxt(R.gm.p)}</td><td class="r">${brl(R.gm.v)}</td></tr>`:'';
   const aj=R.ajP?`<tr><td colspan="2">Subtotal</td><td class="r">${brl(R.subtotal)}</td></tr><tr><td colspan="2">${R.ajP<0?'Desconto':'Acréscimo'} de ${pctTxt(Math.abs(R.ajP))}</td><td class="r">${R.ajV<0?'− ':'+ '}${brl(Math.abs(R.ajV))}</td></tr>`:'';
   const params = S.modo==='civil'
-    ? `Tipologia: ${esc(R.tipoNome)} · CUB ${brl(R.cub)}/m²${S.cubRef?' ('+esc(S.cubRef)+')':''}`
-    : `CUB R1-A ${brl(R.cub)}/m²${S.cubRef?' ('+esc(S.cubRef)+')':''}`;
+    ? `Tipologia: ${esc(R.tipoNome)} · ${esc(cubDesc())}: ${brl(R.cub)}/m²${S.cubRef?' · '+esc(S.cubRef):''}`
+    : `${esc(cubDesc())}: ${brl(R.cub)}/m²${S.cubRef?' · '+esc(S.cubRef):''}`;
   $('paper').innerHTML=`
     <div class="paper-h"><div class="brand"><img src="${LOGO}" alt="AFEARQ" width="127" height="44"><div><h3>Orçamento de honorários</h3><p>${esc(MODOS[S.modo])} · Tabela de Honorários AFEARQ REV-2026</p></div></div>
       <div class="meta"><b>${numeroOrc()}</b><br>Emitido em ${dataBR(S.data)}<br>Válido até ${validoAte()}</div></div>
@@ -779,7 +806,7 @@ function pedirNovo(){
   const back=()=>{w.innerHTML='<button class="btn ghost" type="button" id="btnNew">Novo orçamento</button>'; $('btnNew').addEventListener('click',pedirNovo);};
   $('nNao').addEventListener('click',back);
   $('nSim').addEventListener('click',()=>{
-    const keep={profNome:S.profNome,profReg:S.profReg,profCont:S.profCont,cub:S.cub,cubRef:S.cubRef,modo:S.modo,validade:S.validade,pagto:S.pagto};
+    const keep={profNome:S.profNome,profReg:S.profReg,profCont:S.profCont,cub:S.cub,cubRef:S.cubRef,cubCat:S.cubCat,modo:S.modo,validade:S.validade,pagto:S.pagto};
     S=Object.assign(defaults(),keep,{ap:'',areaInt:'',ambs:[],extras:[],cliNome:'',cliCont:'',obraDesc:'',obraEnd:'',obs:'',ajuste:'0'});
     FIELDS.forEach(k=>$(k).value=S[k]??''); $('tipo').value=S.tipo;
     renderMode(); update(); back(); window.scrollTo({top:0,behavior:'smooth'}); toast('Pronto para um novo orçamento.');
@@ -813,7 +840,7 @@ async function gerarPDF(){
   const y1=block(M,CW/2-4,'Profissional',[dash(S.profNome),dash(S.profReg),dash(S.profCont)]);
   const y2=block(M+CW/2+4,CW/2-4,'Cliente',[dash(S.cliNome),dash(S.cliCont)]);
   y=Math.max(y1,y2)+4;
-  const params=S.modo==='civil'?`Tipologia: ${R.tipoNome} · CUB ${brl(R.cub)}/m²${S.cubRef?' ('+S.cubRef+')':''}`:`CUB R1-A ${brl(R.cub)}/m²${S.cubRef?' ('+S.cubRef+')':''}`;
+  const params=(S.modo==='civil'?`Tipologia: ${R.tipoNome} · `:'')+`${cubDesc()}: ${brl(R.cub)}/m²${S.cubRef?' · '+S.cubRef:''}`;
   y=block(M,CW,'Obra',[`${dash(S.obraDesc)} · ${dash(S.obraEnd)}`,params])+3;
   // total
   doc.setFillColor(...SUN); doc.roundedRect(M,y,CW,20,2.5,2.5,'F');
